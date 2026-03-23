@@ -1,0 +1,55 @@
+---
+title: "Introduction"
+description: "Scan any Python or JavaScript project for imports and generate ready-to-run install commands, folder by folder."
+---
+
+importer is a single-file Python utility that walks a directory tree, extracts every import statement from `.py`, `.js`, `.mjs`, and `.jsx` files, groups the results by folder, and prints the `pip install` or `npm install` command needed for each one.
+
+<Note>
+  importer reads your source files statically — it never executes them. This makes it safe to run on unfamiliar codebases.
+</Note>
+
+## Why it's useful
+
+- **Inherited codebases** — projects that were handed off without a `requirements.txt` or `package.json` leave you guessing which packages to install. importer reconstructs that list directly from the source.
+- **Dependency auditing** — large monorepos or multi-language projects often have different dependency sets in different sub-folders. importer groups results per folder so you can see exactly what each part of the project needs.
+- **Quick onboarding** — instead of chasing import errors one by one, run importer once and get every install command up front.
+
+<Tip>
+  importer respects `.gitignore` files. Any folders that match your gitignore patterns are automatically skipped, keeping the output focused on first-party code.
+</Tip>
+
+## How it works
+
+At a high level, importer follows four steps:
+
+1. **Walk the directory** — uses `os.walk` to traverse every sub-folder, skipping paths that match `.gitignore` patterns (via the `pathspec` library).
+2. **Extract imports** — for Python files, the AST is parsed with the `ast` module to find `import` and `from … import` statements precisely. For JavaScript files, `re` (regex) is used to match both `require()` calls and ES6 `import … from` syntax.
+3. **Group by folder** — collected imports are stored in a dictionary keyed by folder path, split by language (`python` / `node`).
+4. **Generate install commands** — each set of imports is turned into a single `pip install` or `npm install` command and printed to the console.
+
+## Requirements
+
+- **Python 3.x** — the standard library modules `os`, `ast`, `re`, and `argparse` are used; no extra install needed for those.
+- **pathspec** — used to parse and apply `.gitignore` patterns.
+
+```bash
+pip install pathspec
+```
+
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get dependency install commands in under two minutes.
+  </Card>
+  <Card title="Scanning directories" icon="folder-open" href="/usage/scanning-directories">
+    Learn how to target specific directories and understand the output.
+  </Card>
+  <Card title="API reference" icon="code" href="/reference/api">
+    Full reference for every public function in importer.py.
+  </Card>
+  <Card title="FAQ" icon="circle-question" href="/faq">
+    Common questions and troubleshooting tips.
+  </Card>
+</CardGroup>

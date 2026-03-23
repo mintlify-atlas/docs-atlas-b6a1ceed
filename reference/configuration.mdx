@@ -1,0 +1,76 @@
+---
+title: "Configuration"
+description: "Environment and dependency requirements for importer."
+---
+
+## Python version
+
+importer requires **Python 3.x**. It uses the following standard library modules — no installation needed:
+
+- `ast` — static AST parsing of Python source files
+- `os` — directory traversal
+- `re` — regular expression matching for JavaScript imports
+- `typing` — type hint support (`List`, `Set`, `Dict`)
+
+## Required dependency
+
+The only third-party dependency is `pathspec`, used for parsing and matching `.gitignore` patterns.
+
+```bash
+pip install pathspec
+```
+
+Any recent version of `pathspec` works. importer uses the `gitwildmatch` format spec, which is the same format Git itself uses.
+
+## No configuration file
+
+importer has no configuration file. All behavior is controlled through function arguments. See the [API reference](/reference/api) for the full parameter list for each function.
+
+## File placement
+
+Place `importer.py` in the root of the project you want to scan. This ensures:
+
+- `load_gitignore()` finds the `.gitignore` file in the current working directory
+- Relative paths in output are readable and anchored to the project root
+
+## Supported file types
+
+| Language | Extensions | Parsing method |
+|---|---|---|
+| Python | `.py` | `ast.parse()` — static AST walk |
+| JavaScript | `.js`, `.mjs`, `.jsx` | Regex — detects `require()` and `import … from` |
+
+## Customizing behavior
+
+<Note>
+  The `argparse` block in `main()` is commented out in the source and is not currently active. importer does not expose a CLI interface.
+</Note>
+
+Because there is no active CLI interface, the only way to customize behavior is to import the functions directly and call them with your own arguments:
+
+```python
+from importer import (
+    load_gitignore,
+    scan_directory_for_dependencies,
+    save_dependencies_to_file,
+    print_dependencies,
+)
+
+spec = load_gitignore()
+deps = scan_directory_for_dependencies("./src", spec)
+save_dependencies_to_file(deps, "install_commands.txt")
+```
+
+<Tip>
+  If you want a CLI interface, wrap `main()` with your own `argparse` setup:
+
+  ```python
+  import argparse
+  from importer import main
+
+  parser = argparse.ArgumentParser(description="Scan a directory for dependencies")
+  parser.add_argument("directory", help="Directory to scan", default=".", nargs="?")
+  args = parser.parse_args()
+  main(args.directory)
+  ```
+</Tip>

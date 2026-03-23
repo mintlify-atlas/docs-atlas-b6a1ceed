@@ -1,0 +1,58 @@
+---
+title: ".gitignore support"
+description: "Automatically skip ignored directories during scanning."
+---
+
+Importer can read your project's `.gitignore` file and skip any directories it matches during the scan. This keeps noise — such as vendored dependencies or build artifacts — out of your results.
+
+## Loading the spec
+
+`load_gitignore` looks for a `.gitignore` file in the **current working directory**. If it finds one, it compiles the patterns into a `pathspec.PathSpec` object using the `gitwildmatch` dialect — the same pattern language git itself uses.
+
+```python importer.py
+def load_gitignore() -> pathspec.PathSpec:
+    """Load gitignore patterns if they exist. Return None if no .gitignore found."""
+    if os.path.exists(".gitignore"):
+        with open(".gitignore", "r") as gitignore_file:
+            gitignore_patterns = gitignore_file.read().splitlines()
+            print("Loaded .gitignore patterns:")
+            print(gitignore_patterns)  # Debug print
+            return pathspec.PathSpec.from_lines("gitwildmatch", gitignore_patterns)
+    return None
+```
+
+When no `.gitignore` is present, the function returns `None`. `scan_directory_for_dependencies` checks for `None` before calling `match_file`, so scanning proceeds without any filtering.
+
+## How filtering is applied
+
+Inside the scan loop, each folder's relative path is tested against the spec before any files in it are inspected. If the path matches, the entire folder is skipped.
+
+```python importer.py
+for root, _, files in os.walk(directory):
+    relative_path = os.path.relpath(root, directory)
+    if gitignore_spec and gitignore_spec.match_file(relative_path.lstrip("./")):
+        print(f"Skipping {relative_path} due to .gitignore")  # Debug print
+        continue  # Skip ignored directories
+```
+
+The relative path has any leading `./` stripped before matching so that patterns like `node_modules/` resolve correctly.
+
+## Example patterns
+
+Any standard `.gitignore` syntax works. Common patterns that are useful when scanning a mixed project:
+
+```gitignore
+node_modules/
+__pycache__/
+.venv/
+dist/
+build/
+```
+
+<Tip>
+Place `importer.py` in the root of your project so that `load_gitignore` picks up the top-level `.gitignore`. Running the script from a subdirectory will cause it to look for `.gitignore` there instead.
+</Tip>
+
+<Warning>
+Only the `.gitignore` in the current working directory is read. Files named `.gitignore` inside subdirectories are not discovered or applied.
+</Warning>

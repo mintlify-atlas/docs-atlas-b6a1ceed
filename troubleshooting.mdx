@@ -1,0 +1,79 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common issues with importer."
+---
+
+<AccordionGroup>
+  <Accordion title="ModuleNotFoundError: No module named 'pathspec'">
+    **Cause:** `importer.py` imports `pathspec` at the top level. If the package is not installed, Python raises this error before any code runs.
+
+    **Fix:** Install the dependency:
+
+    ```bash
+    pip install pathspec
+    ```
+
+    `pathspec` is used exclusively by `load_gitignore()` to compile `.gitignore` patterns via `pathspec.PathSpec.from_lines("gitwildmatch", ...)`. No other external packages are required.
+  </Accordion>
+
+  <Accordion title="Script runs but produces no output">
+    Two likely causes:
+
+    1. **No supported files found.** `scan_directory_for_dependencies()` only processes `.py`, `.js`, `.mjs`, and `.jsx` files. If the scanned directory contains none of these, `folder_dependencies` will have empty dicts for both `python` and `node`, and `print_dependencies()` will print nothing.
+
+    2. **All directories excluded by `.gitignore`.** If `load_gitignore()` loads a `.gitignore` and `gitignore_spec.match_file()` matches every directory encountered by `os.walk()`, all directories are skipped. Each skipped path is printed as `Skipping <path> due to .gitignore`.
+
+    To debug, temporarily rename or remove your `.gitignore` and re-run the script to confirm whether ignore filtering is the cause.
+  </Accordion>
+
+  <Accordion title="Install command includes standard library modules (os, sys, re, etc.)">
+    **Explanation:** `get_python_imports()` collects every import in the AST without any stdlib filter. The `importer.py` source itself imports `os`, `ast`, `re`, and `argparse` — all stdlib — and they would appear in its own scan output.
+
+    **Workaround:** After generating the install command, manually remove known stdlib names, or verify each name against PyPI:
+
+    ```bash
+    pip show os     # returns nothing for stdlib modules
+    pip show requests  # returns info for real packages
+    ```
+
+    No automatic filtering is implemented in the current codebase.
+  </Accordion>
+
+  <Accordion title="All subdirectories are being skipped with 'Skipping ... due to .gitignore'">
+    **Cause:** `scan_directory_for_dependencies()` checks each directory's relative path against the loaded `pathspec`:
+
+    ```python
+    if gitignore_spec and gitignore_spec.match_file(relative_path.lstrip("./")):
+        print(f"Skipping {relative_path} due to .gitignore")
+        continue
+    ```
+
+    Overly broad `.gitignore` patterns (e.g., `*`, `**`, or a bare directory name that matches many paths) can cause more directories to be skipped than intended.
+
+    The script prints every skipped path. Review that output to identify which directories are being excluded, then narrow the offending pattern in your `.gitignore`.
+  </Accordion>
+
+  <Accordion title="get_python_imports reports 'Error reading Python file'">
+    **Cause:** `get_python_imports()` calls `ast.parse(file.read(), filename=file_path)`. If the file contains a syntax error, `ast.parse()` raises a `SyntaxError` (or another exception), which is caught and printed:
+
+    ```
+    Error reading Python file <path>: <exception message>
+    ```
+
+    The function then returns an empty set for that file.
+
+    **Fix:** Open the reported file and correct the syntax error. The scan results for all other files are unaffected — `os.walk()` continues iterating and `get_python_imports()` is called independently for each file.
+  </Accordion>
+
+  <Accordion title="Output install commands contain None or missing module names">
+    **Cause:** In `get_python_imports()`, `ast.ImportFrom` nodes are handled with:
+
+    ```python
+    imports.add(node.module)
+    ```
+
+    For relative imports (e.g., `from . import utils` or `from .. import helpers`), the CPython AST sets `node.module` to `None`. Adding `None` to the set means `generate_install_command()` will include the string `"None"` in the `pip install` output.
+
+    There is no guard against this in the current code. If you see `None` in an install command, it originates from a relative import in the scanned files. You can safely remove it from the output manually.
+  </Accordion>
+</AccordionGroup>

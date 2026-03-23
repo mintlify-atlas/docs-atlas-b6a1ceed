@@ -1,0 +1,76 @@
+---
+title: "Output options"
+description: "Print results to the console or save them to a file."
+---
+
+After `scan_directory_for_dependencies` returns the dependency map, you have two ways to surface the results: print them to the console or write them to a file.
+
+<Tabs>
+  <Tab title="Console output">
+    `print_dependencies` iterates over the dependency map and prints install commands to stdout, grouped by language and then by folder.
+
+    ```python importer.py
+    def print_dependencies(dependencies: Dict[str, Dict[str, Set[str]]]):
+        """Print the dependencies to the console."""
+        for lang, folders in dependencies.items():
+            if not folders:
+                continue
+            print(f"{lang.upper()} Install Commands:")
+            for folder, deps in folders.items():
+                install_command = generate_install_command(deps, lang)
+                if install_command:
+                    print(f"Folder: {folder}\nInstall Command: {install_command}\n")
+    ```
+
+    Example output:
+
+    ```
+    PYTHON Install Commands:
+    Folder: ./src
+    Install Command: pip install os ast pathspec argparse
+
+    NODE Install Commands:
+    Folder: ./frontend
+    Install Command: npm install react axios
+    ```
+  </Tab>
+  <Tab title="File output">
+    `save_dependencies_to_file` writes the same install-command format to a file on disk instead of stdout.
+
+    ```python importer.py
+    def save_dependencies_to_file(dependencies: Dict[str, Dict[str, Set[str]]], output_file: str):
+        """Save the dependencies to a file."""
+        try:
+            with open(output_file, 'w') as file:
+                for lang, folders in dependencies.items():
+                    if not folders:
+                        continue
+                    file.write(f"{lang.upper()} Install Commands:\n")
+                    for folder, deps in folders.items():
+                        install_command = generate_install_command(deps, lang)
+                        if install_command:
+                            file.write(f"Folder: {folder}\nInstall Command: {install_command}\n\n")
+            print(f"Dependencies saved to {output_file}")
+        except Exception as e:
+            print(f"Error saving to file: {e}")
+    ```
+
+    Call it directly in your own script:
+
+    ```python
+    from importer import scan_directory_for_dependencies, save_dependencies_to_file, load_gitignore
+
+    spec = load_gitignore()
+    deps = scan_directory_for_dependencies("./myproject", spec)
+    save_dependencies_to_file(deps, "install_commands.txt")
+    ```
+  </Tab>
+</Tabs>
+
+## Using the functions directly
+
+The `main()` function in importer always calls `print_dependencies`. To write output to a file, import and call `save_dependencies_to_file` yourself as shown in the File output tab above.
+
+<Note>
+`main()` contains an `args.output` branch in its source, but argument parsing is currently commented out, so that path is never reached when running the script directly. Call `save_dependencies_to_file` from your own code to use file output.
+</Note>

@@ -1,0 +1,76 @@
+---
+title: "FAQ"
+description: "Frequently asked questions about importer."
+---
+
+<AccordionGroup>
+  <Accordion title="Does it filter out standard library modules?">
+    No. `get_python_imports()` uses `ast.walk()` to collect every `import` and `from … import` statement in a file, including stdlib modules like `os`, `sys`, `re`, `ast`, and `argparse`. The resulting `pip install` command will include them all. You will need to manually remove known stdlib names from the output if needed.
+  </Accordion>
+
+  <Accordion title="Can I scan a specific subdirectory instead of the whole project?">
+    Yes. Pass the subdirectory path directly to `scan_directory_for_dependencies()` or `main()`:
+
+    ```python
+    from importer import main
+    main("./src")
+    ```
+
+    `main()` forwards its argument straight to `scan_directory_for_dependencies()`, which uses `os.walk()` starting from whatever path you provide.
+  </Accordion>
+
+  <Accordion title="Why does my .gitignore not seem to work?">
+    `load_gitignore()` looks for `.gitignore` by calling `os.path.exists(".gitignore")`, which resolves relative to the **current working directory** when the script is executed — not relative to the script file itself. If you run the script from a different directory than the one containing your `.gitignore`, it will not be found and `load_gitignore()` will return `None`, disabling all ignore filtering.
+  </Accordion>
+
+  <Accordion title="Does it support TypeScript (.ts / .tsx) files?">
+    No. `scan_directory_for_dependencies()` only processes files ending in `.py`, `.js`, `.mjs`, and `.jsx`. TypeScript files are silently skipped.
+  </Accordion>
+
+  <Accordion title="Can I save results to a file automatically via main()?">
+    Not in practice. `main()` contains this conditional:
+
+    ```python
+    if type(args) == "object" and args.output:
+        save_dependencies_to_file(all_folder_dependencies, args.output)
+    ```
+
+    `type(args)` returns a type object, never the string `"object"`, so this branch is always `False`. The save path is unreachable when calling `main()`. Call `save_dependencies_to_file()` directly instead:
+
+    ```python
+    from importer import scan_directory_for_dependencies, load_gitignore, save_dependencies_to_file
+
+    spec = load_gitignore()
+    deps = scan_directory_for_dependencies(".", spec)
+    save_dependencies_to_file(deps, "deps.txt")
+    ```
+  </Accordion>
+
+  <Accordion title="Does it detect dynamic imports (importlib, __import__)?">
+    No. `get_python_imports()` only parses the AST for `ast.Import` and `ast.ImportFrom` nodes. Dynamic import patterns such as `importlib.import_module()` or `__import__()` are not AST nodes of those types and will not be detected.
+  </Accordion>
+
+  <Accordion title="What happens if a Python file has syntax errors?">
+    `get_python_imports()` wraps `ast.parse()` in a `try/except`. If parsing fails, it prints:
+
+    ```
+    Error reading Python file <path>: <exception>
+    ```
+
+    …and returns an empty set. The scan continues normally for all other files in the directory.
+  </Accordion>
+
+  <Accordion title="Can I use it as a library in my own script?">
+    Yes. All public functions can be imported directly:
+
+    ```python
+    from importer import scan_directory_for_dependencies, load_gitignore, save_dependencies_to_file
+
+    spec = load_gitignore()
+    deps = scan_directory_for_dependencies("./myproject", spec)
+    save_dependencies_to_file(deps, "deps.txt")
+    ```
+
+    The module guard (`if __name__ == "__main__"`) ensures that `main("./")` only runs when the script is executed directly, not when imported.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,236 @@
+---
+title: "API reference"
+description: "Complete reference for all public functions in importer.py."
+---
+
+## `load_gitignore()`
+
+Loads `.gitignore` patterns from the current working directory and returns a compiled `PathSpec` object. Returns `None` if no `.gitignore` file is found.
+
+```python
+def load_gitignore() -> pathspec.PathSpec | None:
+```
+
+This function has no parameters.
+
+**Returns:** A `pathspec.PathSpec` instance compiled with the `gitwildmatch` format, or `None` if `.gitignore` does not exist in the current working directory.
+
+```python
+spec = load_gitignore()
+if spec:
+    print("Loaded .gitignore patterns")
+else:
+    print("No .gitignore found")
+```
+
+---
+
+## `get_python_imports(file_path)`
+
+Parses a Python source file using the `ast` module and extracts all top-level import names.
+
+```python
+def get_python_imports(file_path: str) -> Set[str]:
+```
+
+<ParamField path="file_path" type="string" required>
+  Absolute or relative path to the `.py` file to parse.
+</ParamField>
+
+**Returns:** A `Set[str]` of module names found in `import` and `from … import` statements. Returns an empty set if the file cannot be read or parsed.
+
+```python
+imports = get_python_imports("src/app.py")
+print(imports)  # e.g. {'os', 'pathspec', 'ast'}
+```
+
+---
+
+## `get_js_imports(file_path)`
+
+Reads a JavaScript file and extracts module specifiers from `require()` calls and ES6 `import … from` statements using regular expressions.
+
+```python
+def get_js_imports(file_path: str) -> Set[str]:
+```
+
+<ParamField path="file_path" type="string" required>
+  Absolute or relative path to the `.js`, `.mjs`, or `.jsx` file to scan.
+</ParamField>
+
+**Returns:** A `Set[str]` of module specifier strings (e.g. `'react'`, `'./utils'`). Returns an empty set if the file cannot be read.
+
+```python
+imports = get_js_imports("src/index.js")
+print(imports)  # e.g. {'react', 'express', './helpers'}
+```
+
+---
+
+## `generate_install_command(dependencies, language)`
+
+Builds a package manager install command string for a given set of dependencies and target language.
+
+```python
+def generate_install_command(dependencies: Set[str], language: str) -> str:
+```
+
+<ParamField path="dependencies" type="Set[str]" required>
+  The set of package names to include in the install command.
+</ParamField>
+
+<ParamField path="language" type="string" required>
+  The target language or runtime. Valid values:
+
+  - `"python"` — generates a `pip install` command
+  - `"node"` — generates an `npm install` command
+
+  Any other value returns an empty string.
+</ParamField>
+
+**Returns:** A `str` containing the full install command (e.g. `"pip install requests pathspec"`), or an empty string if `dependencies` is empty or `language` is not `"python"` or `"node"`.
+
+```python
+cmd = generate_install_command({'requests', 'pathspec'}, 'python')
+print(cmd)  # pip install requests pathspec
+
+cmd = generate_install_command({'express', 'lodash'}, 'node')
+print(cmd)  # npm install express lodash
+
+cmd = generate_install_command(set(), 'python')
+print(cmd)  # (empty string)
+```
+
+---
+
+## `scan_directory_for_dependencies(directory, gitignore_spec)`
+
+Recursively walks a directory, collecting Python and JavaScript/Node.js imports per folder. Folders matching the provided `.gitignore` spec are skipped.
+
+```python
+def scan_directory_for_dependencies(
+    directory: str,
+    gitignore_spec: pathspec.PathSpec
+) -> Dict[str, Dict[str, Set[str]]]:
+```
+
+<ParamField path="directory" type="string" required>
+  Path to the root directory to scan.
+</ParamField>
+
+<ParamField path="gitignore_spec" type="pathspec.PathSpec">
+  A compiled `PathSpec` used to skip ignored directories. Pass `None` to disable gitignore filtering.
+</ParamField>
+
+**Returns:** A `Dict[str, Dict[str, Set[str]]]` with the following structure:
+
+```python
+{
+    "python": {
+        "/path/to/folder": {"os", "requests", ...},
+        ...
+    },
+    "node": {
+        "/path/to/folder": {"react", "express", ...},
+        ...
+    }
+}
+```
+
+Only folders that contain at least one dependency of a given language are included in that language's dict.
+
+```python
+spec = load_gitignore()
+deps = scan_directory_for_dependencies("./myproject", spec)
+for folder, imports in deps["python"].items():
+    print(folder, imports)
+```
+
+---
+
+## `save_dependencies_to_file(dependencies, output_file)`
+
+Writes the dependency install commands for all scanned folders to a plain-text file.
+
+```python
+def save_dependencies_to_file(
+    dependencies: Dict[str, Dict[str, Set[str]]],
+    output_file: str
+) -> None:
+```
+
+<ParamField path="dependencies" type="Dict[str, Dict[str, Set[str]]]" required>
+  The dependency map returned by `scan_directory_for_dependencies()`.
+</ParamField>
+
+<ParamField path="output_file" type="string" required>
+  Path to the output file. The file is created or overwritten.
+</ParamField>
+
+**Returns:** `None`. Prints a confirmation message on success or an error message if writing fails.
+
+```python
+deps = scan_directory_for_dependencies(".", load_gitignore())
+save_dependencies_to_file(deps, "install_commands.txt")
+# Dependencies saved to install_commands.txt
+```
+
+---
+
+## `print_dependencies(dependencies)`
+
+Prints the dependency install commands for all scanned folders to stdout.
+
+```python
+def print_dependencies(dependencies: Dict[str, Dict[str, Set[str]]]) -> None:
+```
+
+<ParamField path="dependencies" type="Dict[str, Dict[str, Set[str]]]" required>
+  The dependency map returned by `scan_directory_for_dependencies()`.
+</ParamField>
+
+**Returns:** `None`. Output is written directly to stdout.
+
+```python
+deps = scan_directory_for_dependencies(".", load_gitignore())
+print_dependencies(deps)
+# PYTHON Install Commands:
+# Folder: ./src
+# Install Command: pip install requests pathspec
+```
+
+---
+
+## `main(args)`
+
+Entry point that orchestrates a full scan: loads `.gitignore`, scans the given directory, and prints results to stdout.
+
+```python
+def main(args) -> None:
+```
+
+<ParamField path="args" type="string" required>
+  The directory path to scan. This value is passed directly to `scan_directory_for_dependencies()` as the `directory` argument.
+</ParamField>
+
+**Returns:** `None`.
+
+<Warning>
+`main()` contains a bug: the branch that calls `save_dependencies_to_file()` is guarded by `if type(args)=="object"`, which is never `True` in Python (since `type()` returns a type object, not a string). File output via `main()` is therefore unreachable. Call `save_dependencies_to_file()` directly if you need to write results to a file.
+</Warning>
+
+```python
+# Basic usage — prints results to stdout
+main("./myproject")
+
+# To write to a file, call the function directly instead:
+deps = scan_directory_for_dependencies("./myproject", load_gitignore())
+save_dependencies_to_file(deps, "output.txt")
+```
+
+When run as a script, `main` is called with `"./"` as the default directory:
+
+```python
+if __name__ == "__main__":
+    main("./")
+```

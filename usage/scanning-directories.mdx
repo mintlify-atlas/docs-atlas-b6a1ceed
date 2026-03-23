@@ -1,0 +1,128 @@
+---
+title: "Scanning directories"
+description: "How importer walks your project tree and collects imports."
+---
+
+`scan_directory_for_dependencies` is the core function of importer. It recursively walks a directory tree, inspects every source file it finds, and returns all detected imports grouped by language and folder.
+
+## Function signature
+
+```python importer.py
+def scan_directory_for_dependencies(directory: str, gitignore_spec: pathspec.PathSpec) -> Dict[str, Dict[str, Set[str]]]:
+    """Scan the directory for Python and Node.js files and return dependencies."""
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `directory` | `str` | Root path to start scanning from. |
+| `gitignore_spec` | `pathspec.PathSpec` | Compiled gitignore spec from `load_gitignore()`, or `None` to skip filtering. |
+
+## How it walks the tree
+
+Internally the function uses `os.walk()` to visit every subdirectory under `directory`. For each folder it iterates over the files it contains:
+
+- Files ending in `.py` are parsed with the Python `ast` module.
+- Files ending in `.js`, `.mjs`, or `.jsx` are scanned with regular expressions.
+
+```python importer.py
+for root, _, files in os.walk(directory):
+    relative_path = os.path.relpath(root, directory)
+    if gitignore_spec and gitignore_spec.match_file(relative_path.lstrip("./")):
+        print(f"Skipping {relative_path} due to .gitignore")  # Debug print
+        continue  # Skip ignored directories
+
+    python_deps = set()
+    node_deps = set()
+
+    for file in files:
+        file_path = os.path.join(root, file)
+
+        if file.endswith(".py"):
+            python_deps.update(get_python_imports(file_path))
+        elif file.endswith((".js", ".mjs", ".jsx")):
+            node_deps.update(get_js_imports(file_path))
+
+    if python_deps:
+        folder_dependencies["python"][root] = python_deps
+    if node_deps:
+        folder_dependencies["node"][root] = node_deps
+```
+
+## Extracting imports
+
+Two helper functions handle the per-file extraction.
+
+### Python files
+
+`get_python_imports` parses the file into an AST and walks every node, collecting both `import foo` and `from foo import bar` statements.
+
+```python importer.py
+def get_python_imports(file_path: str) -> Set[str]:
+    """Extract Python imports from a Python file."""
+    imports = set()
+    try:
+        with open(file_path, "r") as file:
+            tree = ast.parse(file.read(), filename=file_path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for name in node.names:
+                        imports.add(name.name)
+                elif isinstance(node, ast.ImportFrom):
+                    imports.add(node.module)
+    except Exception as e:
+        print(f"Error reading Python file {file_path}: {e}")
+    return imports
+```
+
+### JavaScript files
+
+`get_js_imports` reads the raw file content and applies two regular expressions — one for `require()` calls and one for ES6 `import … from` statements.
+
+```python importer.py
+def get_js_imports(file_path: str) -> Set[str]:
+    """Extract Node.js imports from a JavaScript file."""
+    imports = set()
+    try:
+        with open(file_path, "r") as file:
+            content = file.read()
+            # Match require statements
+            requires = re.findall(r'require\(["\'](.+?)["\']\)', content)
+            imports.update(requires)
+            # Match ES6 imports
+            es6_imports = re.findall(r'import .*? from ["\'](.+?)["\'\]', content)
+            imports.update(es6_imports)
+    except Exception as e:
+        print(f"Error reading JavaScript file {file_path}: {e}")
+    return imports
+```
+
+## Return structure
+
+The function returns a two-level dictionary:
+
+```
+Dict[str, Dict[str, Set[str]]]
+  │              │       └── set of import names found in that folder
+  │              └── folder path (as passed to os.walk)
+  └── language key: "python" or "node"
+```
+
+A concrete example:
+
+```python
+{
+    "python": {
+        "./src": {"os", "ast", "pathspec"},
+        "./tests": {"pytest", "os"}
+    },
+    "node": {
+        "./frontend": {"react", "axios"}
+    }
+}
+```
+
+Only folders that contain at least one detected import appear in the result. Folders with no matching source files, or source files with no import statements, are omitted entirely.
+
+<Note>
+Standard library modules such as `os`, `ast`, and `re` are included in results alongside third-party packages. The scanner does not distinguish between them — all imported names are collected as-is.
+</Note>

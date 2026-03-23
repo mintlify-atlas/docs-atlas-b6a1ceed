@@ -1,97 +1,42 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "utils / importer"
+description: "Scan project directories and auto-generate pip and npm install commands from your source imports."
 ---
 
-## Setting up
-
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what importer does and how it fits into your workflow.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get up and running in under two minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Scanning directories" icon="folder-magnifying-glass" href="/usage/scanning-directories">
+    Understand how the recursive directory scan works.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API reference" icon="code" href="/reference/api">
+    Explore every public function and its parameters.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is importer?
 
-Everything you need to create world-class documentation.
+`importer` is a single-file Python utility that walks a project directory, extracts all `import` and `require` statements from Python and JavaScript source files, and outputs ready-to-run `pip install` and `npm install` commands — one per folder.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+It is useful when you inherit a codebase that has no `requirements.txt` or `package.json`, or when you want a quick audit of what each sub-directory pulls in.
 
-## Need inspiration?
+## Key features
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Python support" icon="python">
+    Parses `.py` files with Python's `ast` module for accurate static analysis.
+  </Card>
+  <Card title="Node.js support" icon="node-js">
+    Detects both CommonJS `require()` calls and ES6 `import … from` statements in `.js`, `.mjs`, and `.jsx` files.
+  </Card>
+  <Card title=".gitignore aware" icon="eye-slash">
+    Reads your `.gitignore` and skips any directories that match — keeping results clean.
+  </Card>
+  <Card title="File or console output" icon="floppy-disk">
+    Print install commands to the terminal, or save them to a file for later use.
+  </Card>
+</CardGroup>
