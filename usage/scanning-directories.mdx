@@ -86,10 +86,10 @@ def get_js_imports(file_path: str) -> Set[str]:
         with open(file_path, "r") as file:
             content = file.read()
             # Match require statements
-            requires = re.findall(r'require\(["\'](.+?)["\']\)', content)
+            requires = re.findall(r'require\(["\'](.*?)["\']\)', content)
             imports.update(requires)
             # Match ES6 imports
-            es6_imports = re.findall(r'import .*? from ["\'](.+?)["\'\]', content)
+            es6_imports = re.findall(r'import .*? from ["\'](.*?)["\']', content)
             imports.update(es6_imports)
     except Exception as e:
         print(f"Error reading JavaScript file {file_path}: {e}")

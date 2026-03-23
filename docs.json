@@ -7,6 +7,7 @@
     "light": "#EEF4FF",
     "dark": "#1A2A4A"
   },
+  "favicon": "/favicon.svg",
   "navbar": {
     "primary": {
       "type": "github",
