@@ -1,0 +1,51 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "utils / importer",
+  "projectDescription": "A Python utility that scans project directories to collect and generate install commands for Python and Node.js dependencies.",
+  "theme": "mint",
+  "primaryColor": "#4F8EF7",
+  "lightColor": "#EEF4FF",
+  "darkColor": "#1A2A4A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Usage",
+            "pages": ["usage/scanning-directories", "usage/output-options", "usage/gitignore-support"]
+          },
+          {
+            "group": "Reference",
+            "pages": ["reference/api", "reference/configuration"]
+          },
+          {
+            "group": "Help",
+            "pages": ["faq", "troubleshooting"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Scan directories recursively for Python and Node.js dependencies",
+    "Extract imports from .py, .js, .mjs, and .jsx files",
+    "Generate pip and npm install commands automatically",
+    "Respect .gitignore patterns to skip ignored directories",
+    "Save results to a file or print to console"
+  ],
+  "publicApiSurface": [
+    "main(args)",
+    "load_gitignore()",
+    "get_python_imports(file_path)",
+    "get_js_imports(file_path)",
+    "generate_install_command(dependencies, language)",
+    "scan_directory_for_dependencies(directory, gitignore_spec)",
+    "save_dependencies_to_file(dependencies, output_file)",
+    "print_dependencies(dependencies)"
+  ]
+}
